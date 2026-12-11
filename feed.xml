@@ -3,12 +3,34 @@
     <title>U:topos</title>
     <link href="https://utopos-biennale.net/feed.xml" rel="self" />
     <link href="https://utopos-biennale.net" />
-    <updated>2026-11-15T09:37:26+01:00</updated>
+    <updated>2026-12-11T17:02:15+01:00</updated>
     <author>
         <name>Dëni Mustafa</name>
     </author>
     <id>https://utopos-biennale.net</id>
 
+    <entry>
+        <title>the work of translation</title>
+        <author>
+            <name>Dëni Mustafa</name>
+        </author>
+        <link href="https://utopos-biennale.net/the-work-of-translation.html"/>
+        <id>https://utopos-biennale.net/the-work-of-translation.html</id>
+
+        <updated>2026-12-11T17:02:15+01:00</updated>
+            <summary type="html">
+                <![CDATA[
+                    the work of translation In U:TOPOS : Biennale, the displacement of an artwork becomes the subject of an experiment. The starting point is not how to present an artwork in another place, but what allows it to remain itself when the conditions of its existence&hellip;
+                ]]>
+            </summary>
+        <content type="html">
+            <![CDATA[
+                <h1><strong>the work of translation</strong></h1>
+<p> </p>
+<p>In U:TOPOS : Biennale, the displacement of an artwork becomes the subject of an experiment. The starting point is not how to present an artwork in another place, but what allows it to remain itself when the conditions of its existence change.<br><br>Identifying this core may require reconsidering elements previously regarded as inseparable from the work. In the course of this process, both the artist’s and the operator’s understanding of the artwork may change.<br><br>The artist knows the artwork; the operator knows the environment in which it may acquire another form. Identifying the core of the work and the conditions of its continued existence requires the involvement of both.<br><br>The operator’s role is not limited to the technical execution of the artist’s intentions. Likewise, the artist’s participation is not limited to providing an initial idea and approving proposed solutions. Through this collaborative process, the core of the artwork is identified and translated into an instruction by the operator. The instruction defines an action without prescribing the form of its outcome.<br><br>The execution of the instruction puts it to the test of reality. The divergence between what is formulated and what actually happens is understood not as an error, but as the result of this encounter. This is how a version of the artwork emerges.<br><br>However, U:TOPOS is not a collection of such versions. It emerges anew each time an action, an environment, time and someone’s presence enter into relation. This relation may or may not arise. Neither the artist nor the operator can guarantee its emergence.<br><br>The experiment begins where neither of us has a ready answer.</p>
+            ]]>
+        </content>
+    </entry>
     <entry>
         <title>VIEW:POINT</title>
         <author>
@@ -438,54 +460,6 @@
 <p>La structure continue d’évoluer.</p>
 <p>Ainsi la biennale apparaît et se formule à la fin du printemps — au début de l’été 2026.</p>
 <p> </p>
-            ]]>
-        </content>
-    </entry>
-    <entry>
-        <title>transformations</title>
-        <author>
-            <name>Dëni Mustafa</name>
-        </author>
-        <link href="https://utopos-biennale.net/transformations.html"/>
-        <id>https://utopos-biennale.net/transformations.html</id>
-        <media:content url="https://utopos-biennale.net/media/posts/14/IMG_20240831_185339-2.jpg" medium="image" />
-
-        <updated>2026-05-25T15:31:53+02:00</updated>
-            <summary type="html">
-                <![CDATA[
-                        <img src="https://utopos-biennale.net/media/posts/14/IMG_20240831_185339-2.jpg" alt="" />
-                    transformations An artwork is not moved into the city as a finished object. It enters u:topos : biennale through a transformation: scale, material, duration, place, mode of appearance and relation to the viewer may all change. What is preserved is not the form, but the&hellip;
-                ]]>
-            </summary>
-        <content type="html">
-            <![CDATA[
-                    <p><img src="https://utopos-biennale.net/media/posts/14/IMG_20240831_185339-2.jpg" class="type:primaryImage" alt="" /></p>
-                <h1>transformations</h1>
-<p> </p>
-<div class="ut-about-access-side">
-<div class="ut-layer-label">EN / access</div>
-<p>An artwork is not moved into the city as a finished object.</p>
-<p>It enters u:topos : biennale through a transformation: scale, material, duration, place, mode of appearance and relation to the viewer may all change.</p>
-<p>What is preserved is not the form, but the action or principle without which the work would cease to be itself.</p>
-</div>
-<figure class="post__image"><img loading="lazy"  src="/media/posts/14/IMG_20240831_185339.jpg" alt="Weathered wall with a sealed former window protected by bent metal bars beside a narrow pale wooden door, photographed in low evening sunlight in Avallon." width="800" height="571" sizes="(max-width: 1920px) 100vw, 1920px" srcset="/media/posts/14/responsive/IMG_20240831_185339-xs.jpg 640w ,/media/posts/14/responsive/IMG_20240831_185339-sm.jpg 768w ,/media/posts/14/responsive/IMG_20240831_185339-md.jpg 1024w ,/media/posts/14/responsive/IMG_20240831_185339-lg.jpg 1366w ,/media/posts/14/responsive/IMG_20240831_185339-xl.jpg 1600w ,/media/posts/14/responsive/IMG_20240831_185339-2xl.jpg 1920w"></figure>
-<p><!-- obsidian --></p>
-<p> </p>
-<p>u:topos : <em>biennale</em> se développe comme un système de transformations entre l’œuvre, la ville, le parcours, l’instruction et la réalisation.</p>
-<p><span id="transformations-principe"></span></p>
-<p>Une œuvre n’est pas déplacée dans la ville comme un objet déjà terminé.</p>
-<p>Pour participer à u:topos : <em>biennale</em>, elle passe par une transformation. Sa forme initiale peut changer complètement : l’échelle, le matériau, la durée, le mode d’apparition, le lieu de réalisation, la relation au spectateur et même son propre statut.</p>
-<p>Ce qui est conservé, ce n’est pas l’apparence de l’œuvre, mais l’action, le principe ou la relation sans lesquels elle cesse d’être elle-même.</p>
-<p>L’œuvre obtient alors la possibilité d’exister à l’intérieur de la ville.</p>
-<p><span id="versions-et-transformations"></span></p>
-<p>Parfois comme un parcours.<br>Parfois comme une instruction.<br>Parfois comme un état temporaire de l’espace.<br>Parfois comme une répétition, une trace, un retour, un déplacement, une attente ou une disparition.</p>
-<p>Dans ce contexte, la ville devient non pas un décor ou un simple lieu d’accueil, mais un milieu de réalisation.</p>
-<p>La météo, les contraintes, les erreurs, la densité des déplacements, l’état de la rue, l’heure de la journée, les défaillances techniques, les rencontres accidentelles et les modifications de trajectoire deviennent une partie de l’œuvre.</p>
-<p>Chaque réalisation dépend des <a href="conditions.html#absence-infrastructure">conditions</a> et ne se répète jamais complètement.</p>
-<p>La biennale se développe donc non comme une exposition fixe, mais comme un système de versions apparaissant à différents moments, dans différents points de la ville et dans des circonstances différentes.</p>
-<p>Certains éléments existent déjà.<br>Certains sont en développement.<br>L’existence de certains ne peut encore être que supposée.</p>
-<p>La structure de la biennale continue d’évoluer.</p>
-<p>Ainsi la biennale apparaît et se formule à la fin du printemps — au début de l’été 2026.</p>
             ]]>
         </content>
     </entry>
