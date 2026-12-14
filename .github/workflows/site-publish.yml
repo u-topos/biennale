@@ -9,6 +9,7 @@ on:
     paths:
       - '.github/workflows/site-publish.yml'
       - 'ops/merge_publii.py'
+      - 'ops/test_merge_publii.py'
   schedule:
     - cron: '*/5 * * * *'
   workflow_dispatch:
