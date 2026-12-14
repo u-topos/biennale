@@ -110,6 +110,15 @@ jobs:
           print("Preserving APP commit:", marker["app_web_adaptation"])
           PY
 
+      - name: Integration checks: synthetic Sync, rollback, protected APP
+        if: steps.gate.outputs.run == 'true' && steps.gate.outputs.dry_run == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 control/ops/test_merge_publii.py \
+            --site site --published pages \
+            --script control/ops/merge_publii.py
+
       - name: Assemble and verify isolated Publii snapshot
         if: steps.gate.outputs.run == 'true' && steps.state.outputs.changed == 'true'
         shell: bash
