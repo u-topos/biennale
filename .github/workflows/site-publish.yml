@@ -4,6 +4,11 @@ name: Public Publii Publisher (guarded)
 # Initial state: safe standby. Cron/dispatch cannot publish until
 # site-control/.site-publisher-enabled has explicitly been created.
 on:
+  push:
+    branches: [site-control]
+    paths:
+      - '.github/workflows/site-publish.yml'
+      - 'ops/merge_publii.py'
   schedule:
     - cron: '*/5 * * * *'
   workflow_dispatch:
@@ -40,6 +45,7 @@ jobs:
         env:
           EVENT: ${{ github.event_name }}
           REQUEST_DRY_RUN: ${{ inputs.dry_run }}
+          PAGE_TOKEN: ${{ secrets.BIENNALE_PAGES_WRITE_TOKEN }}
         run: |
           set -euo pipefail
           enabled=false
@@ -48,7 +54,7 @@ jobs:
             enabled=true
           fi
           dry_run=false
-          if [ "$EVENT" = workflow_dispatch ] && [ "$REQUEST_DRY_RUN" = true ]; then
+          if [ "$EVENT" = push ] || { [ "$EVENT" = workflow_dispatch ] && [ "$REQUEST_DRY_RUN" = true ]; }; then
             dry_run=true
           fi
           if [ "$enabled" != true ] && [ "$dry_run" != true ]; then
@@ -56,7 +62,7 @@ jobs:
             echo "run=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          if [ "$dry_run" != true ] && [ -z "${{ secrets.BIENNALE_PAGES_WRITE_TOKEN }}" ]; then
+          if [ "$dry_run" != true ] && [ -z "$PAGE_TOKEN" ]; then
             echo "::error::No Pages publishing token. Refuse non-triggering GITHUB_TOKEN push."
             exit 1
           fi
