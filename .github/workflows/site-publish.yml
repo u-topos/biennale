@@ -13,6 +13,7 @@ on:
       - 'ops/receive_app.py'
       - 'ops/test_receive_app.py'
       - '.approved-web-delivery.json'
+      - '.site-publisher-enabled'
   schedule:
     - cron: '*/5 * * * *'
   workflow_dispatch:
@@ -25,7 +26,8 @@ on:
     types: [publii-sync, web-delivery]
 
 permissions:
-  contents: read
+  contents: write
+  pages: write
 
 concurrency:
   group: biennale-single-gh-pages-writer
@@ -49,7 +51,8 @@ jobs:
         env:
           EVENT: ${{ github.event_name }}
           REQUEST_DRY_RUN: ${{ inputs.dry_run }}
-          PAGE_TOKEN: ${{ secrets.BIENNALE_PAGES_WRITE_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+          HEAD_MESSAGE: ${{ github.event.head_commit.message }}
         run: |
           set -euo pipefail
           enabled=false
@@ -58,7 +61,7 @@ jobs:
             enabled=true
           fi
           dry_run=false
-          if [ "$EVENT" = push ] || { [ "$EVENT" = workflow_dispatch ] && [ "$REQUEST_DRY_RUN" = true ]; }; then
+          if { [ "$EVENT" = push ] && [[ "$HEAD_MESSAGE" != *"[site-cutover]"* ]] && [[ "$HEAD_MESSAGE" != *"[approved-web-delivery]"* ]]; } || { [ "$EVENT" = workflow_dispatch ] && [ "$REQUEST_DRY_RUN" = true ]; }; then
             dry_run=true
           fi
           if [ "$enabled" != true ] && [ "$dry_run" != true ]; then
@@ -66,9 +69,17 @@ jobs:
             echo "run=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          if [ "$dry_run" != true ] && [ -z "$PAGE_TOKEN" ]; then
-            echo "::error::No Pages publishing token. Refuse non-triggering GITHUB_TOKEN push."
-            exit 1
+          if [ "$dry_run" != true ]; then
+            test "$(gh api repos/u-topos/biennale --jq .default_branch)" = site-control || {
+              echo "::error::SITE control is not default branch"; exit 1;
+            }
+            gh api repos/u-topos/biennale/pages > /tmp/site-pages-settings.json
+            python3 - <<'PY'
+          import json
+          p=json.load(open("/tmp/site-pages-settings.json"))
+          assert p.get("source",{}).get("branch")=="gh-pages" and p["source"]["path"]=="/"
+          assert p.get("cname")=="utopos-biennale.net" and p.get("build_type") in ("legacy",None)
+          PY
           fi
           echo "run=true" >> "$GITHUB_OUTPUT"
           echo "dry_run=$dry_run" >> "$GITHUB_OUTPUT"
@@ -108,7 +119,7 @@ jobs:
         with:
           ref: gh-pages
           path: pages
-          token: ${{ secrets.BIENNALE_PAGES_WRITE_TOKEN || github.token }}
+          token: ${{ github.token }}
           persist-credentials: true
 
       - name: Check published versions and source
@@ -208,6 +219,46 @@ jobs:
           test "$control_at_checkout" = "$control_now" || { echo "::error::Approval changed during assembly"; exit 1; }
           git -C pages config user.name "u-topos public site publisher"
           git -C pages config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git -C pages commit -m "Publii: $site_at_checkout (APP preserved)"
+          git -C pages commit -m "SITE: $site_at_checkout (approved WEB delivery verified)"
           git -C pages push origin HEAD:gh-pages
-          echo "New gh-pages commit submitted. GitHub Pages build must succeed separately."
+          echo "New gh-pages commit submitted. Request Pages build explicitly in the next step."
+
+      # GITHUB_TOKEN pushes alone do not start legacy Pages builds.
+      # Explicit official Pages API permission was verified on the existing snapshot.
+      - name: Request Pages build for the current snapshot
+        if: steps.gate.outputs.run == 'true' && steps.gate.outputs.dry_run == 'false'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          head="$(git -C pages ls-remote origin refs/heads/gh-pages | awk '{print $1}')"
+          test "$head" = "$(git -C pages rev-parse HEAD)" || {
+            echo "::error::gh-pages changed; refuse to build competing snapshot"; exit 1;
+          }
+          gh api repos/u-topos/biennale/pages/builds/latest > /tmp/site-pages-latest.json
+          decision="$(HEAD_SHA="$head" python3 - <<'PY'
+          import json,os
+          b=json.load(open("/tmp/site-pages-latest.json"))
+          state=b.get("status")
+          commit=b.get("commit")
+          if state in ("queued","building"):print("pending")
+          elif state=="built" and commit==os.environ["HEAD_SHA"]:print("current")
+          elif state=="errored" and commit==os.environ["HEAD_SHA"]:print("failed")
+          else:print("request")
+          PY
+          )"
+          case "$decision" in
+            pending|current) echo "Pages build $decision for existing snapshot";;
+            failed) echo "::error::Pages build failed for this snapshot; inspect before retry"; exit 1;;
+            request)
+              gh api -X POST repos/u-topos/biennale/pages/builds >/tmp/site-pages-request.json
+              python3 - <<'PY'
+          import json
+          b=json.load(open("/tmp/site-pages-request.json"))
+          print("PAGES_BUILD_REQUESTED",json.dumps(b))
+          assert b.get("status") in ("queued","building","built") or b.get("url")
+          PY
+              ;;
+            *) exit 1;;
+          esac
