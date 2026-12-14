@@ -1,0 +1,56 @@
+name: Live SITE cutover byte verification (read-only)
+on:
+  push:
+    branches: [site-pages-token-check-20261214]
+    paths: ['.github/workflows/site-cutover-live-check.yml']
+permissions:
+  contents: read
+jobs:
+  verify-live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 26f84fb720b2c5945a6807cca502f6b7f66661aa
+          path: expected
+          persist-credentials: false
+      - name: Verify actual HTTPS response against exact published snapshot
+        run: |
+          python3 - <<'PY'
+          import hashlib,json,time,urllib.request,urllib.parse,concurrent.futures
+          from pathlib import Path
+          base="https://utopos-biennale.net/"
+          root=Path("expected")
+          marker=json.loads((root/".utopos-deploy.json").read_text())
+          assert marker["publisher"]=="biennale/site-control"
+          def get(path):
+              url=base+urllib.parse.quote(path,safe="/")+"?cutover=26f84fb720b2c5945a6807cca502f6b7f66661aa"
+              with urllib.request.urlopen(urllib.request.Request(url,headers={"Cache-Control":"no-cache","Accept-Encoding":"identity","User-Agent":"UTOPOS-SITE-cutover-verification"}),timeout=15) as r:
+                  assert r.status==200 and r.url.startswith(base),(path,r.status,r.url)
+                  return r.read()
+          until=time.monotonic()+120
+          while True:
+              try:
+                  assert json.loads(get(".utopos-deploy.json"))==marker
+                  break
+              except Exception:
+                  if time.monotonic()>=until:raise
+                  time.sleep(5)
+          print("LIVE_CUTOVER_MARKER_PASS",json.dumps(marker),flush=True)
+          paths=sorted(p.relative_to(root).as_posix() for p in (root/"app").rglob("*") if p.is_file())
+          assert len(paths)==52
+          def check(path):
+              actual=get(path)
+              expected=(root/path).read_bytes()
+              assert actual==expected,(path,len(actual),len(expected),hashlib.sha256(actual).hexdigest())
+              return path,len(actual)
+          with concurrent.futures.ThreadPoolExecutor(max_workers=5) as pool:
+              verified=list(pool.map(check,paths))
+          print("LIVE_APP_52_FILES_BYTE_IDENTICAL",sum(n for _,n in verified),flush=True)
+          for path in ["index.html","about.html","blow-up.html","bureau-des-plaintes.html","pre-biennale.html","media/website/favicon-2.png"]:
+              check(path)
+          assert get("")==(root/"index.html").read_bytes()
+          assert get("app/")==(root/"app/index.html").read_bytes()
+          print("LIVE_SITE_ENTRY_WORK_PAGES_FAVICON_AND_APP_ENTRY_PASS",flush=True)
+          PY
