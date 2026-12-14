@@ -90,6 +90,8 @@ jobs:
         if: steps.gate.outputs.run == 'true'
         id: state
         shell: bash
+        env:
+          DRY_RUN: ${{ steps.gate.outputs.dry_run }}
         run: |
           set -euo pipefail
           site_sha="$(git -C site rev-parse HEAD)"
@@ -103,7 +105,7 @@ jobs:
           if not has_app or not marker.get("app_web_adaptation"):
               raise SystemExit("REFUSED: existing production APP unavailable")
           with open(os.environ["GITHUB_OUTPUT"], "a") as out:
-              out.write("changed=" + str(marker.get("site_main") != current).lower() + "\n")
+              out.write("changed=" + str(marker.get("site_main") != current or os.getenv("DRY_RUN") == "true").lower() + "\n")
           print("Publii main:", current, "published site:", marker.get("site_main"))
           print("Preserving APP commit:", marker["app_web_adaptation"])
           PY
