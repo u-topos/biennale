@@ -10,6 +10,9 @@ on:
       - '.github/workflows/site-publish.yml'
       - 'ops/merge_publii.py'
       - 'ops/test_merge_publii.py'
+      - 'ops/receive_app.py'
+      - 'ops/test_receive_app.py'
+      - '.approved-web-delivery.json'
   schedule:
     - cron: '*/5 * * * *'
   workflow_dispatch:
@@ -19,7 +22,7 @@ on:
         type: boolean
         default: true
   repository_dispatch:
-    types: [publii-sync]
+    types: [publii-sync, web-delivery]
 
 permissions:
   contents: read
@@ -70,6 +73,27 @@ jobs:
           echo "run=true" >> "$GITHUB_OUTPUT"
           echo "dry_run=$dry_run" >> "$GITHUB_OUTPUT"
 
+      - name: Resolve explicitly approved immutable WEB delivery
+        if: steps.gate.outputs.run == 'true'
+        id: approval
+        run: |
+          python3 - <<'PY'
+          import json, os, re
+          a=json.load(open("control/.approved-web-delivery.json"))
+          assert re.fullmatch(r"[a-f0-9]{40}",a["delivery_commit"])
+          with open(os.environ["GITHUB_OUTPUT"],"a") as out:out.write("commit="+a["delivery_commit"]+"\n")
+          PY
+      - name: Checkout exact approved generated WEB artifact
+        if: steps.gate.outputs.run == 'true'
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.approval.outputs.commit }}
+          path: delivery
+          persist-credentials: false
+      - name: Validate approved delivery identity
+        if: steps.gate.outputs.run == 'true'
+        run: python3 control/ops/receive_app.py --delivery delivery --approval control/.approved-web-delivery.json
+
       - name: Checkout latest Publii-generated main
         if: steps.gate.outputs.run == 'true'
         uses: actions/checkout@v4
@@ -106,7 +130,8 @@ jobs:
           if not has_app or not marker.get("app_web_adaptation"):
               raise SystemExit("REFUSED: existing production APP unavailable")
           with open(os.environ["GITHUB_OUTPUT"], "a") as out:
-              out.write("changed=" + str(marker.get("site_main") != current or os.getenv("DRY_RUN") == "true").lower() + "\n")
+              approval=json.loads(Path("control/.approved-web-delivery.json").read_text())
+              out.write("changed=" + str(marker.get("site_main") != current or marker.get("app_delivery_commit") != approval["delivery_commit"] or marker.get("publisher") != "biennale/site-control" or os.getenv("DRY_RUN") == "true").lower() + "\n")
           print("Publii main:", current, "published site:", marker.get("site_main"))
           print("Preserving APP commit:", marker["app_web_adaptation"])
           PY
@@ -119,6 +144,7 @@ jobs:
           python3 control/ops/test_merge_publii.py \
             --site site --published pages \
             --script control/ops/merge_publii.py
+          python3 control/ops/test_receive_app.py delivery control/.approved-web-delivery.json pages
 
       - name: Assemble and verify isolated Publii snapshot
         if: steps.gate.outputs.run == 'true' && steps.state.outputs.changed == 'true'
@@ -130,6 +156,7 @@ jobs:
           python3 control/ops/merge_publii.py \
             --site site --published pages --output assembled \
             --site-sha "${{ steps.state.outputs.site_sha }}"
+          python3 control/ops/receive_app.py --delivery delivery --approval control/.approved-web-delivery.json --output assembled
           test -s assembled/app/index.html
           test -s assembled/index.html
           test -f assembled/.nojekyll
@@ -148,10 +175,12 @@ jobs:
           sed -n '1,100p' /tmp/site-delta
           while IFS= read -r path; do
             case "$path" in
-              app|app/*|web-preview|web-preview/*|xr-preview|xr-preview/*|webxr|webxr/*|.github|.github/*|.nojekyll)
+              web-preview|web-preview/*|xr-preview|xr-preview/*|webxr|webxr/*|.github|.github/*|.nojekyll)
                 echo "::error::Attempt to modify reserved path: $path"; exit 1;;
             esac
           done < /tmp/site-delta
+          actual_app_tree="$(git -C pages write-tree)"
+          test "$(git -C pages rev-parse "$actual_app_tree:app")" = "$(python3 -c 'import json;print(json.load(open("control/.approved-web-delivery.json"))["app_tree"])')"
           if git -C pages diff --cached --quiet; then
             echo "changed=false" >> "$GITHUB_OUTPUT"
           else
@@ -174,6 +203,9 @@ jobs:
           test "$pages_at_checkout" = "$pages_now" || {
             echo "::error::Another writer advanced gh-pages"; exit 1;
           }
+          control_at_checkout="$(git -C control rev-parse HEAD)"
+          control_now="$(git -C control ls-remote origin refs/heads/site-control | awk '{print $1}')"
+          test "$control_at_checkout" = "$control_now" || { echo "::error::Approval changed during assembly"; exit 1; }
           git -C pages config user.name "u-topos public site publisher"
           git -C pages config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git -C pages commit -m "Publii: $site_at_checkout (APP preserved)"

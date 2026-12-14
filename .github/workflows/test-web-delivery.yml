@@ -1,0 +1,35 @@
+name: New WEB delivery acceptance (no production writes)
+on:
+  push:
+    branches: [site-cutover-intake-20261214]
+    paths: ['.github/workflows/test-web-delivery.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: control
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 9e4fb251980480277f6ba3ea141deef666c60a46
+          path: delivery
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 23ad0bf9878aed6d9e411e3ab6914f532a4056ee
+          path: pages
+          persist-credentials: false
+      - name: New intake and rollback only
+        run: |
+          ruby -ryaml -e 'YAML.parse_file("control/.github/workflows/site-publish.yml")'
+          python3 control/ops/test_receive_app.py delivery control/.approved-web-delivery.json pages
+      - name: Check publishing credential presence without revealing value
+        env:
+          PAGE_TOKEN: ${{ secrets.BIENNALE_PAGES_WRITE_TOKEN }}
+        run: |
+          if [ -n "$PAGE_TOKEN" ]; then echo PAGES_TOKEN_PRESENT; else echo PAGES_TOKEN_MISSING; fi
