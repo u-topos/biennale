@@ -27,6 +27,8 @@ def digest(root):
 def run_merge(script, site, published, output, sha, expect_success=True):
     output.mkdir()
     for entry in published.iterdir():
+        if entry.name == ".git":
+            continue
         target = output / entry.name
         if entry.is_dir():
             shutil.copytree(entry, target)
