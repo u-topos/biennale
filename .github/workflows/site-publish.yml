@@ -1,0 +1,163 @@
+name: Public Publii Publisher (guarded)
+
+# This workflow lives on site-control, NEVER on Publii-owned main.
+# Initial state: safe standby. Cron/dispatch cannot publish until
+# site-control/.site-publisher-enabled has explicitly been created.
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Validate only; never push to gh-pages'
+        type: boolean
+        default: true
+  repository_dispatch:
+    types: [publii-sync]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: biennale-single-gh-pages-writer
+  cancel-in-progress: false
+
+jobs:
+  publish-site:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout protected publishing control
+        uses: actions/checkout@v4
+        with:
+          ref: site-control
+          path: control
+          persist-credentials: false
+
+      - name: Enforce safe cutover gate
+        id: gate
+        shell: bash
+        env:
+          EVENT: ${{ github.event_name }}
+          REQUEST_DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          set -euo pipefail
+          enabled=false
+          if test -f control/.site-publisher-enabled &&
+             test "$(cat control/.site-publisher-enabled)" = 'SITE_PUBLISHER_ENABLED_V1'; then
+            enabled=true
+          fi
+          dry_run=false
+          if [ "$EVENT" = workflow_dispatch ] && [ "$REQUEST_DRY_RUN" = true ]; then
+            dry_run=true
+          fi
+          if [ "$enabled" != true ] && [ "$dry_run" != true ]; then
+            echo "Inactive: private legacy publisher remains responsible for production."
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ "$dry_run" != true ] && [ -z "${{ secrets.BIENNALE_PAGES_WRITE_TOKEN }}" ]; then
+            echo "::error::No Pages publishing token. Refuse non-triggering GITHUB_TOKEN push."
+            exit 1
+          fi
+          echo "run=true" >> "$GITHUB_OUTPUT"
+          echo "dry_run=$dry_run" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout latest Publii-generated main
+        if: steps.gate.outputs.run == 'true'
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          path: site
+          persist-credentials: false
+
+      - name: Checkout last published gh-pages snapshot
+        if: steps.gate.outputs.run == 'true'
+        uses: actions/checkout@v4
+        with:
+          ref: gh-pages
+          path: pages
+          token: ${{ secrets.BIENNALE_PAGES_WRITE_TOKEN || github.token }}
+          persist-credentials: true
+
+      - name: Check published versions and source
+        if: steps.gate.outputs.run == 'true'
+        id: state
+        shell: bash
+        run: |
+          set -euo pipefail
+          site_sha="$(git -C site rev-parse HEAD)"
+          echo "site_sha=$site_sha" >> "$GITHUB_OUTPUT"
+          SITE_SHA="$site_sha" python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          marker = json.loads(Path("pages/.utopos-deploy.json").read_text())
+          current = os.environ["SITE_SHA"]
+          has_app = Path("pages/app/index.html").is_file() and Path("pages/app/_expo").is_dir()
+          if not has_app or not marker.get("app_web_adaptation"):
+              raise SystemExit("REFUSED: existing production APP unavailable")
+          with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+              out.write("changed=" + str(marker.get("site_main") != current).lower() + "\n")
+          print("Publii main:", current, "published site:", marker.get("site_main"))
+          print("Preserving APP commit:", marker["app_web_adaptation"])
+          PY
+
+      - name: Assemble and verify isolated Publii snapshot
+        if: steps.gate.outputs.run == 'true' && steps.state.outputs.changed == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir assembled
+          rsync -a --exclude='/.git/' pages/ assembled/
+          python3 control/ops/merge_publii.py \
+            --site site --published pages --output assembled \
+            --site-sha "${{ steps.state.outputs.site_sha }}"
+          test -s assembled/app/index.html
+          test -s assembled/index.html
+          test -f assembled/.nojekyll
+          test "$(cat assembled/CNAME)" = utopos-biennale.net
+
+      - name: Inspect exact delta without touching production
+        if: steps.gate.outputs.run == 'true' && steps.state.outputs.changed == 'true'
+        id: delta
+        shell: bash
+        run: |
+          set -euo pipefail
+          rsync -a --delete --exclude='/.git/' assembled/ pages/
+          git -C pages add -A
+          git -C pages diff --cached --name-only > /tmp/site-delta
+          echo "Changed files (first 100):"
+          sed -n '1,100p' /tmp/site-delta
+          while IFS= read -r path; do
+            case "$path" in
+              app|app/*|web-preview|web-preview/*|xr-preview|xr-preview/*|webxr|webxr/*|.github|.github/*|.nojekyll)
+                echo "::error::Attempt to modify reserved path: $path"; exit 1;;
+            esac
+          done < /tmp/site-delta
+          if git -C pages diff --cached --quiet; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+          echo "DRY RUN: ${{ steps.gate.outputs.dry_run }}"
+
+      - name: Publish only after explicit cutover and verified lease
+        if: steps.gate.outputs.run == 'true' && steps.gate.outputs.dry_run == 'false' && steps.delta.outputs.changed == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          site_at_checkout="$(git -C site rev-parse HEAD)"
+          site_now="$(git -C site ls-remote origin refs/heads/main | awk '{print $1}')"
+          pages_at_checkout="$(git -C pages rev-parse HEAD)"
+          pages_now="$(git -C pages ls-remote origin refs/heads/gh-pages | awk '{print $1}')"
+          test "$site_at_checkout" = "$site_now" || {
+            echo "::error::New Publii Sync happened during assembly"; exit 1;
+          }
+          test "$pages_at_checkout" = "$pages_now" || {
+            echo "::error::Another writer advanced gh-pages"; exit 1;
+          }
+          git -C pages config user.name "u-topos public site publisher"
+          git -C pages config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git -C pages commit -m "Publii: $site_at_checkout (APP preserved)"
+          git -C pages push origin HEAD:gh-pages
+          echo "New gh-pages commit submitted. GitHub Pages build must succeed separately."
