@@ -110,7 +110,7 @@ jobs:
           print("Preserving APP commit:", marker["app_web_adaptation"])
           PY
 
-      - name: Integration checks: synthetic Sync, rollback, protected APP
+      - name: 'Integration checks: synthetic Sync, rollback, protected APP'
         if: steps.gate.outputs.run == 'true' && steps.gate.outputs.dry_run == 'true'
         shell: bash
         run: |
