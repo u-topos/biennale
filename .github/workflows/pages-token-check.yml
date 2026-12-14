@@ -1,35 +1,45 @@
-name: Verify public SITE Pages build permission (existing snapshot only)
+name: Validate final SITE workflow and temporary-token permissions (no production writes)
 on:
   push:
     branches: [site-pages-token-check-20261214]
     paths: ['.github/workflows/pages-token-check.yml']
 permissions:
-  contents: read
+  contents: write
   pages: write
 jobs:
   verify:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Verify configured legacy source and request rebuild of existing unchanged snapshot
+      - uses: actions/checkout@v4
+        with:
+          ref: b2bbd23442c3bb6440e2e92d56d61dd510c847e9
+          path: control
+          persist-credentials: false
+      - name: Validate final production workflow syntax and disabled gate
+        run: |
+          set -euo pipefail
+          ruby -ryaml -e '
+            w=YAML.load_file("control/.github/workflows/site-publish.yml")
+            w["jobs"]["publish-site"]["steps"].each_with_index{|s,i| if s["run"]; File.write("/tmp/site-step-#{i}.sh",s["run"].gsub(/\$\{\{.*?\}\}/,"fixture")); end}
+          '
+          for f in /tmp/site-step-*.sh; do bash -n "$f"; done
+          test ! -f control/.site-publisher-enabled
+          echo FINAL_SITE_WORKFLOW_SYNTAX_AND_STANDBY_PASS
+      - name: Verify actual previous Pages build and token write permission on temporary ref only
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          gh api repos/u-topos/biennale/pages > /tmp/pages.json
+          gh api repos/u-topos/biennale/pages/builds/latest > /tmp/last-pages.json
           python3 - <<'PY'
           import json
-          p=json.load(open("/tmp/pages.json"))
-          print("PAGES_SOURCE",json.dumps({k:p.get(k) for k in ("build_type","source","cname","status","html_url")}))
-          assert p.get("source",{}).get("branch")=="gh-pages" and p["source"]["path"]=="/"
-          assert p.get("cname")=="utopos-biennale.net" and p.get("build_type") in ("legacy",None)
+          b=json.load(open("/tmp/last-pages.json"))
+          print("LATEST_PAGES_BUILD",json.dumps({k:b.get(k) for k in ("commit","status","created_at","updated_at")}))
+          assert b.get("commit")=="23ad0bf9878aed6d9e411e3ab6914f532a4056ee" and b.get("status")=="built"
           PY
-          test "$(gh api repos/u-topos/biennale/git/ref/heads/gh-pages --jq .object.sha)" = "23ad0bf9878aed6d9e411e3ab6914f532a4056ee"
-          gh api -X POST repos/u-topos/biennale/pages/builds > /tmp/build.json
-          python3 - <<'PY'
-          import json
-          b=json.load(open("/tmp/build.json"))
-          print("PAGES_REBUILD_REQUEST_ACCEPTED",json.dumps(b))
-          assert b.get("status") in ("queued","building","built") or b.get("url")
-          PY
-          test "$(gh api repos/u-topos/biennale/git/ref/heads/gh-pages --jq .object.sha)" = "23ad0bf9878aed6d9e411e3ab6914f532a4056ee"
+          ref="refs/heads/site-token-write-probe-${GITHUB_RUN_ID}"
+          gh api -X POST repos/u-topos/biennale/git/refs -f ref="$ref" -f sha=23ad0bf9878aed6d9e411e3ab6914f532a4056ee --jq .ref
+          trap 'gh api -X DELETE "repos/u-topos/biennale/git/${ref#refs/}" >/dev/null' EXIT
+          test "$(gh api "repos/u-topos/biennale/git/${ref#refs/}" --jq .object.sha)" = 23ad0bf9878aed6d9e411e3ab6914f532a4056ee
+          echo TEMPORARY_CONTENTS_WRITE_AND_PAGES_BUILD_PASS
