@@ -1,8 +1,8 @@
 {
   "schema": 1,
-  "delivery_commit": "9e4fb251980480277f6ba3ea141deef666c60a46",
-  "source_sha": "4b898ce6c919cbba1fea8319723076bc2c0e0269",
-  "app_tree": "742106757e9d72c5944306693d8395cdf98b2da8",
-  "files": 52,
-  "bytes": 11797380
+  "delivery_commit": "76c24e23c981d4125e1d0ef43f20598440aaa2ca",
+  "source_sha": "6abc4aa9f5c3010a841879c868ccd609a83377af",
+  "app_tree": "32a799e68da47e4c6e293c8e3a6132e2f344c398",
+  "files": 51,
+  "bytes": 11827608
 }
