@@ -10,6 +10,7 @@ import json
 import re
 import shutil
 import sys
+import subprocess
 from pathlib import Path
 
 DOMAIN = "utopos-biennale.net"
@@ -17,6 +18,8 @@ RESERVED = {
     ".git", ".github", ".nojekyll", ".utopos-deploy.json",
     "app", "web-preview", "xr-preview", "webxr",
 }
+# Exact accidentally published duplicate from 30 Dec 2026; no general shrink exception.
+LEGACY_DUPLICATE_SITE_TREE = "f6316b577a0243c9142db60d0ee324f390e17952"
 SHA = re.compile(r"[0-9a-f]{40}\Z")
 
 
@@ -102,7 +105,19 @@ def main():
     app_sha = marker.get("app_web_adaptation")
     if not SHA.fullmatch(str(app_sha)):
         fail("invalid approved APP SHA in marker")
+    # Publii must generate directly into main root. Never publish a duplicate site/.
+    if (site / "site").exists():
+        fail("Publii sync must target repository root, not site/")
     old_site_count = count_files(published, ignore_reserved=True)
+    if (published / "site").exists():
+        # One-time recovery only: the exact known duplicate is not real site content.
+        tree = subprocess.run(
+            ["git", "-C", str(published), "rev-parse", "HEAD:site"],
+            capture_output=True, text=True, check=False,
+        )
+        if tree.returncode or tree.stdout.strip() != LEGACY_DUPLICATE_SITE_TREE:
+            fail("unexpected nested site/ in previous publication")
+        old_site_count -= count_files(published / "site")
     new_site_count = count_files(site, ignore_reserved=True)
     if old_site_count < 1 or new_site_count < old_site_count * 0.8:
         fail(f"unexpected Publii file shrinkage: {old_site_count} -> {new_site_count}")
