@@ -1,15 +1,17 @@
 name: Publii Sync event bridge
 # A permanent draft PR from main to site-sync-event provides a native GitHub
 # synchronize event. Never merge it. The bridge branch is not production.
-# No PAT, Worker, PR code execution, or private repository is involved.
+# No PAT, Worker, PR checkout/code execution, or private repository is involved.
+# GitHub public-repo policy blocks pull_request_target; a same-repo draft
+# pull_request gets explicit permissions and calls only the trusted publisher.
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, synchronize, reopened]
     branches: [site-sync-event]
 permissions: {}
 jobs:
   publish:
-    if: github.repository == 'u-topos/biennale' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'main' && github.event.pull_request.base.ref == 'site-sync-event' && github.event.pull_request.draft == true
+    if: github.event.number == 1 && github.repository == 'u-topos/biennale' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'main' && github.event.pull_request.base.ref == 'site-sync-event' && github.event.pull_request.draft == true
     permissions:
       contents: write
       pages: write
