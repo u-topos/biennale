@@ -1,6 +1,8 @@
 name: Public Publii Publisher (guarded)
 
 # This workflow lives on site-control, NEVER on Publii-owned main.
+# Primary event: repository_dispatch publii-sync; schedule is fallback only.
+# 2026-12-30: request pending SITE publication via existing guarded publisher.
 # Initial state: safe standby. Cron/dispatch cannot publish until
 # site-control/.site-publisher-enabled has explicitly been created.
 on:
