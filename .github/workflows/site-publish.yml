@@ -23,7 +23,7 @@ on:
       dry_run:
         description: 'Validate only; never push to gh-pages'
         type: boolean
-        default: true
+        default: false
   repository_dispatch:
     types: [publii-sync, web-delivery]
 
