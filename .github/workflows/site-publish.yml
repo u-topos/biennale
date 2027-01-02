@@ -184,6 +184,19 @@ jobs:
         run: |
           set -euo pipefail
           rsync -a --delete --exclude='/.git/' assembled/ pages/
+          # Same-size SHA substitutions may share one rsync timestamp second.
+          # Always copy and independently validate the authoritative marker.
+          cp -f assembled/.utopos-deploy.json pages/.utopos-deploy.json
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          a=json.loads(Path('control/.approved-web-delivery.json').read_text())
+          m=json.loads(Path('pages/.utopos-deploy.json').read_text())
+          assert m['app_web_adaptation']==a['source_sha']
+          assert m['app_delivery_commit']==a['delivery_commit']
+          assert m['app_git_tree']==a['app_tree']
+          assert m==json.loads(Path('assembled/.utopos-deploy.json').read_text())
+          PY
           git -C pages add -A
           git -C pages diff --cached --name-only > /tmp/site-delta
           echo "Changed files (first 100):"
